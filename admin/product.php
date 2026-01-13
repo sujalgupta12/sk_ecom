@@ -66,6 +66,25 @@ if (isset($_POST['save_product'])) {
 
 $sql = "SELECT * FROM products ORDER BY updated_at DESC";
 $result = mysqli_query($conn, $sql);
+
+
+
+
+
+if (isset($_POST["dlt_btn"])) {
+  $id = $_POST['products_id'];
+  $sql3 = "DELETE FROM products WHERE id = '$id'";
+  $result3 = mysqli_query($conn, $sql3);
+  if ($result3) {
+    echo "<script>
+      alert('Product deleted successfully');
+      window.location.href = 'product.php';
+    </script>";
+  } else {
+    echo "<script>alert('Products not deleted successfully');</script>";
+  }
+}
+
 ?>
 
 
@@ -576,7 +595,7 @@ $result = mysqli_query($conn, $sql);
 
                       <!-- Price -->
                       <td class="py-4 px-4 text-sm text-zinc-300 font-medium">
-                        $<?= number_format($row['price'], 2) ?>
+                        ₹<?= number_format($row['price'], 2) ?>
                       </td>
 
                       <!-- Inventory -->
@@ -626,9 +645,18 @@ $result = mysqli_query($conn, $sql);
                           <i data-lucide="more-horizontal"></i>
                         </button>
                       </td>
-
+                      <td class="py-4 px-4 text-right">
+                        <form method="POST" action="">
+                          <input type="hidden" name="products_id" value="<?= $row['id'] ?>">
+                          <button type="submit" name="dlt_btn"
+                            class="p-1.5 rounded-md text-red-500 hover:text-red-400 hover:bg-zinc-800">
+                            <iconify-icon icon="mdi:delete" style="font-size:18px;"></iconify-icon>
+                          </button>
+                        </form>
+                      </td>
                     </tr>
                   <?php } ?>
+
 
                 </tbody>
 
@@ -666,38 +694,37 @@ $result = mysqli_query($conn, $sql);
 
               <input type="hidden" name="save_product" value="1">
 
-          <!-- Image Upload -->
-<div class="space-y-2">
-  <label class="block text-xs font-medium text-neutral-400 uppercase tracking-wider">
-    Product Photos
-  </label>
+              <!-- Image Upload -->
+              <div class="space-y-2">
+                <label class="block text-xs font-medium text-neutral-400 uppercase tracking-wider">
+                  Product Photos
+                </label>
 
-  <!-- FILE INPUT -->
-  <input type="file" name="profile_pic" id="profilePicInput" class="hidden" accept="image/*">
+                <!-- FILE INPUT -->
+                <input type="file" name="profile_pic" id="profilePicInput" class="hidden" accept="image/*">
 
-  <!-- UPLOAD BOX -->
-  <div onclick="document.getElementById('profilePicInput').click()"
-    class="relative border border-dashed border-white/10 rounded-lg p-8 flex flex-col items-center justify-center text-center hover:bg-white/[0.02] transition-colors cursor-pointer group overflow-hidden">
+                <!-- UPLOAD BOX -->
+                <div onclick="document.getElementById('profilePicInput').click()"
+                  class="relative border border-dashed border-white/10 rounded-lg p-8 flex flex-col items-center justify-center text-center hover:bg-white/[0.02] transition-colors cursor-pointer group overflow-hidden">
 
-    <!-- PREVIEW IMAGE -->
-    <img id="imagePreview"
-      class="absolute inset-0 w-full h-full object-cover hidden rounded-lg" />
+                  <!-- PREVIEW IMAGE -->
+                  <img id="imagePreview" class="absolute inset-0 w-full h-full object-cover hidden rounded-lg" />
 
-    <!-- PLACEHOLDER CONTENT -->
-    <div id="uploadPlaceholder" class="relative z-10 flex flex-col items-center">
-      <div
-        class="w-10 h-10 rounded-full bg-neutral-900 border border-white/10 flex items-center justify-center mb-3 group-hover:border-white/20">
-        <iconify-icon icon="lucide:upload-cloud" width="18" height="18"
-          class="text-neutral-500 group-hover:text-white"></iconify-icon>
-      </div>
+                  <!-- PLACEHOLDER CONTENT -->
+                  <div id="uploadPlaceholder" class="relative z-10 flex flex-col items-center">
+                    <div
+                      class="w-10 h-10 rounded-full bg-neutral-900 border border-white/10 flex items-center justify-center mb-3 group-hover:border-white/20">
+                      <iconify-icon icon="lucide:upload-cloud" width="18" height="18"
+                        class="text-neutral-500 group-hover:text-white"></iconify-icon>
+                    </div>
 
-      <span class="text-sm text-neutral-300 font-medium">Click to upload</span>
-      <span class="text-xs text-neutral-600 mt-1">
-        SVG, PNG, JPG or GIF (max. 5MB)
-      </span>
-    </div>
-  </div>
-</div>
+                    <span class="text-sm text-neutral-300 font-medium">Click to upload</span>
+                    <span class="text-xs text-neutral-600 mt-1">
+                      SVG, PNG, JPG or GIF (max. 5MB)
+                    </span>
+                  </div>
+                </div>
+              </div>
 
 
               <div class="grid grid-cols-2 gap-5">
@@ -709,7 +736,7 @@ $result = mysqli_query($conn, $sql);
                 </div>
                 <!-- Price -->
                 <div class="space-y-1.5"> <label class="block text-xs font-medium text-neutral-400"> Price </label>
-                  <div class="relative"> <span class="absolute left-3 top-2 text-neutral-600 text-sm"> $ </span> <input
+                  <div class="relative"> <span class="absolute left-3 top-2 text-neutral-600 text-sm"> ₹ </span> <input
                       type="number" name="price" id="pPrice" step="0.01" required="" placeholder="0.00"
                       class="w-full bg-[#111] border border-white/10 rounded-md pl-6 pr-3 py-2 text-sm text-white placeholder-neutral-700 focus:border-white/30 focus:outline-none focus:ring-0" />
                   </div>
@@ -963,23 +990,23 @@ $result = mysqli_query($conn, $sql);
     });
   </script>
   <script>
-document.getElementById('profilePicInput').addEventListener('change', function () {
-  const file = this.files[0];
-  if (!file) return;
+    document.getElementById('profilePicInput').addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file) return;
 
-  const preview = document.getElementById('imagePreview');
-  const placeholder = document.getElementById('uploadPlaceholder');
+      const preview = document.getElementById('imagePreview');
+      const placeholder = document.getElementById('uploadPlaceholder');
 
-  const reader = new FileReader();
-  reader.onload = function (e) {
-    preview.src = e.target.result;
-    preview.classList.remove('hidden');
-    placeholder.classList.add('hidden');
-  };
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        preview.src = e.target.result;
+        preview.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+      };
 
-  reader.readAsDataURL(file);
-});
-</script>
+      reader.readAsDataURL(file);
+    });
+  </script>
 
 
 
