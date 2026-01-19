@@ -88,32 +88,9 @@ if (isset($_SESSION["user_id"])) {
     $row = mysqli_fetch_assoc($profileResult);
 }
 
-$sql5 = "SELECT * FROM products ORDER BY updated_at DESC";
-$result5 = mysqli_query($conn, $sql5);
-$row5 = mysqli_fetch_assoc($result5);
 
-if (isset($_POST['add_cart'])) {
 
-    if (!isset($_SESSION['user_id'])) {
-        die("Login required");
 
-    }
-
-    $user_id = $_SESSION['user_id'];
-    $product_id = $_POST['product_id'];
-
-    $sql7 = "
-        INSERT INTO cart (user_id, product_id, quantity)
-        VALUES (?, ?, 1)
-        ON DUPLICATE KEY UPDATE quantity = quantity + 1
-    ";
-
-    $stmt = $conn->prepare($sql7);
-    $stmt->bind_param("ii", $user_id, $product_id);
-    $stmt->execute();
-
-    echo "<script>alert('Product added to cart');</script>";
-}
 
 if (!isset($_SESSION['user_id'])) {
     header("Location: index.php");
@@ -122,26 +99,107 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = $_SESSION['user_id'];
 
-// Fetch cart again (IMPORTANT)
 $sql = "
-SELECT cart.quantity, products.name, products.price
-FROM cart
-JOIN products ON cart.product_id = products.id
-WHERE cart.user_id = ?
-";
+    SELECT cart.id AS cart_id, cart.quantity,
+    products.name, products.price, products.color, products.product_img
+    FROM cart
+    JOIN products ON cart.product_id = products.id
+    WHERE cart.user_id = ?
+    ";
 
 $stmt = $conn->prepare($sql);
 $stmt->bind_param("i", $user_id);
 $stmt->execute();
 $result = $stmt->get_result();
 
-if ($result->num_rows == 0) {
-    header("Location: cart.php");
-    exit;
+
+
+$user_id = $_SESSION['user_id'];
+
+$sqlUser = "SELECT * FROM user_info WHERE id = ?";
+$stmtUser = $conn->prepare($sqlUser);
+$stmtUser->bind_param("i", $user_id);
+$stmtUser->execute();
+$userData = $stmtUser->get_result()->fetch_assoc();
+
+    
+if (isset($_POST['place_order'])) {
+
+    $user_id = $_SESSION['user_id'];
+
+    // Address from form
+    $address = $_POST['address'];
+    $city = $_POST['city'];
+    $pincode = $_POST['postal-code'];
+
+    // Payment method
+    $payment_method = $_POST['payment_method']; // cod
+
+    // Generate unique order ID
+    $order_id = "ORD" . time() . rand(100, 999);
+
+    // Fetch cart items
+    $cartSql = "
+        SELECT cart.product_id, cart.quantity, products.name, products.price
+        FROM cart
+        JOIN products ON cart.product_id = products.id
+        WHERE cart.user_id = ?
+    ";
+
+    $cartStmt = $conn->prepare($cartSql);
+    $cartStmt->bind_param("i", $user_id);
+    $cartStmt->execute();
+    $cartResult = $cartStmt->get_result();
+
+    if ($cartResult->num_rows === 0) {
+        die("Cart is empty");
+    }
+
+    // Insert each cart item into orders table
+    $insertSql = "
+        INSERT INTO orders
+        (order_id, user_id, product_id, product_name, price, quantity, total, address, city, pincode, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    ";
+
+    $insertStmt = $conn->prepare($insertSql);
+
+    while ($item = $cartResult->fetch_assoc()) {
+
+        $product_id = $item['product_id'];
+        $product_name = $item['name'];
+        $price = $item['price'];
+        $quantity = $item['quantity'];
+        $total = $price * $quantity;
+
+        $insertStmt->bind_param(
+            "siisdiisss",
+            $order_id,
+            $user_id,
+            $product_id,
+            $product_name,
+            $price,
+            $quantity,
+            $total,
+            $address,
+            $city,
+            $pincode
+        );
+
+        $insertStmt->execute();
+    }
+
+    // Clear cart after order
+    $clearCart = $conn->prepare("DELETE FROM cart WHERE user_id = ?");
+    $clearCart->bind_param("i", $user_id);
+    $clearCart->execute();
+
+    // Redirect to success page
+    // header("Location: order_success.php?order_id=$order_id");
+    // exit;
+
+    echo "<script>alert('order placed');</script>";
 }
-
-
-
 
 
 
@@ -165,6 +223,9 @@ if ($result->num_rows == 0) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.js"
+        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
+    </script>
     <script>
         tailwind.config = {
             theme: {
@@ -346,7 +407,7 @@ if ($result->num_rows == 0) {
                         <a href="#" class="text-lg font-semibold tracking-tighter uppercase z-50">
                             SSSK <span class="text-zinc-400">E-Commerce</span>
                         </a>
-                        <a href="#"
+                        <a href="cart.php"
                             class="flex items-center gap-2 text-xs font-medium text-neutral-500 hover:text-neutral-900 transition-colors">
                             <span class="iconify" data-icon="lucide:arrow-left" data-width="14"></span>
                             Back to Cart
@@ -372,8 +433,9 @@ if ($result->num_rows == 0) {
                                 <div>
                                     <label for="email" class="sr-only">Email address</label>
                                     <input type="email" id="email" name="email"
+                                    value="<?= htmlspecialchars($userData['email'] ?? '') ?>"
                                         class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900 sm:text-sm"
-                                        placeholder="Email address">
+                                        placeholder="Email address"  >
                                 </div>
                                 <div class="flex items-center">
                                     <input id="newsletter" name="newsletter" type="checkbox" class="peer sr-only">
@@ -396,20 +458,17 @@ if ($result->num_rows == 0) {
                                 Shipping Address</h2>
                             <div class="grid grid-cols-1 gap-y-4 gap-x-4 sm:grid-cols-2">
                                 <div>
-                                    <label for="first-name" class="sr-only">First name</label>
+                                    <label for="first-name" class="sr-only">full name</label>
                                     <input type="text" id="first-name" name="first-name"
+                                    value="<?= htmlspecialchars($userData['name'] ?? '') ?>"
                                         class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
                                         placeholder="First name">
                                 </div>
-                                <div>
-                                    <label for="last-name" class="sr-only">Last name</label>
-                                    <input type="text" id="last-name" name="last-name"
-                                        class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                        placeholder="Last name">
-                                </div>
+                               
                                 <div class="sm:col-span-2">
                                     <label for="address" class="sr-only">Address</label>
                                     <input type="text" id="address" name="address"
+                                    value="<?= htmlspecialchars($userData['address'] ?? '') ?>"
                                         class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
                                         placeholder="Address">
                                 </div>
@@ -422,6 +481,7 @@ if ($result->num_rows == 0) {
                                 <div>
                                     <label for="city" class="sr-only">City</label>
                                     <input type="text" id="city" name="city"
+                                    value="<?= htmlspecialchars($userData['city'] ?? '') ?>"
                                         class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
                                         placeholder="City">
                                 </div>
@@ -430,9 +490,8 @@ if ($result->num_rows == 0) {
                                     <div class="relative">
                                         <select id="country" name="country"
                                             class="block w-full appearance-none rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900">
-                                            <option>United States</option>
-                                            <option>Canada</option>
-                                            <option>Mexico</option>
+                                            <option>india</option>
+                                           
                                         </select>
                                         <div
                                             class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-4 text-neutral-500">
@@ -441,111 +500,91 @@ if ($result->num_rows == 0) {
                                         </div>
                                     </div>
                                 </div>
-                                <div>
-                                    <label for="state" class="sr-only">State / Province</label>
-                                    <input type="text" id="state" name="state"
-                                        class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                        placeholder="State / Province">
-                                </div>
+                                    <div>
+                                        <label for="phone" class="sr-only">Mobile</label>
+                                        <input type="number" id="phone" name="phone"
+                                        value="<?= htmlspecialchars($userData['phone'] ?? '') ?>"
+                                            class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                                            placeholder="Mobile No.">
+                                    </div>
                                 <div>
                                     <label for="postal-code" class="sr-only">Postal code</label>
                                     <input type="text" id="postal-code" name="postal-code"
+                                    value="<?= htmlspecialchars($userData['pincode'] ?? '') ?>"
                                         class="block w-full rounded-md border border-neutral-200 bg-transparent px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
                                         placeholder="Postal code">
                                 </div>
                             </div>
                         </section>
 
-                        <!-- Shipping Method -->
-                        <section>
-                            <h2 class="text-lg font-medium tracking-tight text-neutral-900 mb-4">Shipping Method</h2>
-                            <div class="rounded-md border border-neutral-200 overflow-hidden">
-                                <!-- Standard -->
-                                <label
-                                    class="relative flex cursor-pointer items-center justify-between border-b border-neutral-200 p-4 hover:bg-neutral-50 transition-colors">
-                                    <input type="radio" name="shipping-method" class="peer sr-only" checked>
-                                    <div class="flex items-center gap-3">
-                                        <div
-                                            class="h-4 w-4 rounded-full border border-neutral-300 peer-checked:border-neutral-900 peer-checked:border-[5px] transition-all">
-                                        </div>
-                                        <div class="text-sm font-medium text-neutral-900">Standard Shipping</div>
-                                    </div>
-                                    <span class="text-sm font-medium text-neutral-900">Free</span>
-                                    <div
-                                        class="absolute inset-0 ring-2 ring-neutral-900 ring-opacity-0 peer-checked:ring-opacity-100 pointer-events-none transition-all z-10 rounded-none sm:rounded-t-md">
-                                    </div>
-                                </label>
-                                <!-- Express -->
-                                <label
-                                    class="relative flex cursor-pointer items-center justify-between p-4 hover:bg-neutral-50 transition-colors">
-                                    <input type="radio" name="shipping-method" class="peer sr-only">
-                                    <div class="flex items-center gap-3">
-                                        <div
-                                            class="h-4 w-4 rounded-full border border-neutral-300 peer-checked:border-neutral-900 peer-checked:border-[5px] transition-all">
-                                        </div>
-                                        <div class="text-sm font-medium text-neutral-900">Express Shipping</div>
-                                    </div>
-                                    <span class="text-sm font-medium text-neutral-900">$15.00</span>
-                                    <div
-                                        class="absolute inset-0 ring-2 ring-neutral-900 ring-opacity-0 peer-checked:ring-opacity-100 pointer-events-none transition-all z-10 rounded-none sm:rounded-b-md">
-                                    </div>
-                                </label>
-                            </div>
-                        </section>
+                      
 
                         <!-- Payment -->
                         <section aria-labelledby="payment-heading">
                             <h2 id="payment-heading" class="text-lg font-medium tracking-tight text-neutral-900 mb-4">
-                                Payment</h2>
+                                Payment
+                            </h2>
 
-                            <div class="rounded-md border border-neutral-200 bg-neutral-50/50 p-4 mb-4">
-                                <div class="flex items-center justify-between mb-4">
-                                    <span class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Credit
-                                        Card</span>
-                                    <div class="flex gap-2 text-neutral-400">
-                                        <span class="iconify" data-icon="lucide:credit-card" data-width="18"></span>
-                                    </div>
-                                </div>
-                                <div class="space-y-3">
-                                    <div class="relative">
-                                        <input type="text"
-                                            class="peer block w-full rounded-md border border-neutral-200 bg-white px-4 py-3 pl-10 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                            placeholder="Card number">
-                                        <div
-                                            class="pointer-events-none absolute inset-y-0 left-0 flex items-center px-3 text-neutral-400 peer-focus:text-neutral-900">
-                                            <span class="iconify" data-icon="lucide:credit-card" data-width="16"></span>
-                                        </div>
-                                    </div>
-                                    <div class="flex gap-3">
-                                        <div class="relative w-1/2">
-                                            <input type="text"
-                                                class="peer block w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                                placeholder="MM / YY">
-                                        </div>
-                                        <div class="relative w-1/2">
-                                            <input type="text"
-                                                class="peer block w-full rounded-md border border-neutral-200 bg-white px-4 py-3 pr-10 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                                placeholder="CVC">
+                            <div class="rounded-md border border-neutral-200 bg-neutral-50/50 overflow-hidden">
+
+                                <!-- ✅ Cash on Delivery -->
+                                <div class="border-b border-neutral-200">
+                                    <input type="radio" id="cod" name="payment_method" value="cod" checked
+                                        class="hidden">
+
+                                    <label for="cod"
+                                        class="flex cursor-pointer items-center justify-between p-4 hover:bg-neutral-50 transition-colors">
+
+                                        <div class="flex items-center gap-3">
+                                            <!-- Radio UI -->
                                             <div
-                                                class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-neutral-400">
-                                                <span class="iconify" data-icon="lucide:help-circle"
-                                                    data-width="16"></span>
+                                                class="h-4 w-4 rounded-full border border-neutral-300 flex items-center justify-center">
+                                                <div class="h-2 w-2 rounded-full bg-neutral-900"></div>
+                                            </div>
+
+                                            <div>
+                                                <p class="text-sm font-medium text-neutral-900">
+                                                    Cash on Delivery
+                                                </p>
+                                                <p class="text-xs text-neutral-500">
+                                                    Pay when your order arrives
+                                                </p>
                                             </div>
                                         </div>
-                                    </div>
-                                    <input type="text"
-                                        class="block w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                        placeholder="Name on card">
+
+                                        <span class="text-xs font-medium text-neutral-900">
+                                            Available
+                                        </span>
+                                    </label>
                                 </div>
+
+                                <!-- ❌ Card (Disabled) -->
+                                <div class="flex items-center justify-between p-4 opacity-50 cursor-not-allowed">
+                                    <div class="flex items-center gap-3">
+                                        <div class="h-4 w-4 rounded-full border border-neutral-300"></div>
+                                        <div>
+                                            <p class="text-sm font-medium text-neutral-900">
+                                                Credit / Debit Card
+                                            </p>
+                                            <p class="text-xs text-neutral-500">
+                                                Currently unavailable
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs text-neutral-400">Unavailable</span>
+                                </div>
+
                             </div>
                         </section>
 
-                        <button type="submit"
+
+                        <button type="submit" name="place_order"
                             class="group flex w-full items-center justify-center rounded-md bg-neutral-900 px-4 py-4 text-sm font-medium text-white shadow-sm transition-all hover:bg-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2">
-                            <span>Pay $365.00</span>
+                            <span id="payAmount">Pay ₹0.00</span>
                             <span class="ml-2 iconify transition-transform group-hover:translate-x-1"
                                 data-icon="lucide:arrow-right" data-width="16"></span>
                         </button>
+
 
                         <p class="text-center text-xs text-neutral-400 mt-4">
                             Secure checkout powered by Stripe. Your data is protected.
@@ -562,95 +601,13 @@ if ($result->num_rows == 0) {
                     <h2 class="text-lg font-medium tracking-tight text-neutral-900 mb-6 hidden lg:block">Order Summary
                     </h2>
 
-                    <!-- Mobile Summary Toggle (Visible only on small screens) -->
-                    <details class="group lg:hidden mb-6">
-                        <summary
-                            class="flex cursor-pointer items-center justify-between py-2 text-sm font-medium text-neutral-900 marker:content-none">
-                            <span class="flex items-center gap-2">
-                                <span class="iconify text-neutral-500" data-icon="lucide:shopping-bag"
-                                    data-width="16"></span>
-                                Show order summary
-                                <span class="iconify transition-transform group-open:rotate-180"
-                                    data-icon="lucide:chevron-down" data-width="14"></span>
-                            </span>
-                            <span class="font-semibold">$365.00</span>
-                        </summary>
-                        <div class="mt-4 border-t border-neutral-200 pt-4">
-                            <!-- Content duplicates below structure for mobile but kept simple here for brevity, practically would use same structure -->
-                            <!-- Mobile items simplified -->
-                            <ul class="space-y-4">
-                                <li class="flex items-start space-x-4">
-                                    <div
-                                        class="h-16 w-16 flex-shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-white">
-                                        <img src="https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/917d6f93-fb36-439a-8c48-884b67b35381_1600w.jpg"
-                                            alt="Merino Wool Coat" class="h-full w-full object-cover object-center">
-                                    </div>
-                                    <div class="flex flex-1 flex-col">
-                                        <div class="flex justify-between text-sm font-medium text-neutral-900">
-                                            <h3>Merino Wool Coat</h3>
-                                            <p>$240.00</p>
-                                        </div>
-                                        <p class="mt-1 text-xs text-neutral-500">Charcoal / M</p>
-                                    </div>
-                                </li>
-                                <li class="flex items-start space-x-4">
-                                    <div
-                                        class="h-16 w-16 flex-shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-white">
-                                        <img src="https://images.unsplash.com/photo-1618354691373-d851c5c3a990?q=80&w=200&auto=format&fit=crop"
-                                            alt="Oxford Shirt" class="h-full w-full object-cover object-center">
-                                    </div>
-                                    <div class="flex flex-1 flex-col">
-                                        <div class="flex justify-between text-sm font-medium text-neutral-900">
-                                            <h3>Classic Oxford</h3>
-                                            <p>$125.00</p>
-                                        </div>
-                                        <p class="mt-1 text-xs text-neutral-500">White / L</p>
-                                    </div>
-                                </li>
-                            </ul>
+                    <div class="mx-auto max-w-lg lg:mx-0">
+                        <div id="checkoutSummary">
+                            <!-- AJAX will load EXACT same design here -->
                         </div>
-                    </details>
-
-                    <!-- Desktop/Tablet Product List -->
-                    <ul role="list" class="hidden lg:block space-y-6">
-                        <li class="flex items-start space-x-4">
-                            <div
-                                class="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-white">
-                                <img src="https://hoirqrkdgbmvpwutwuwj.supabase.co/storage/v1/object/public/assets/assets/4734259a-bad7-422f-981e-ce01e79184f2_1600w.jpg"
-                                    alt="Merino Wool Coat" class="h-full w-full object-cover object-center">
-                                <span
-                                    class="absolute right-0 top-0 flex h-5 w-5 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-neutral-500 text-[10px] font-medium text-white">1</span>
-                            </div>
-                            <div class="flex flex-1 flex-col">
-                                <div class="flex justify-between text-sm font-medium text-neutral-900">
-                                    <h3 class="tracking-tight">Merino Wool Coat</h3>
-                                    <p>$240.00</p>
-                                </div>
-                                <p class="mt-1 text-xs text-neutral-500">Charcoal / Medium</p>
-                                <p class="mt-1 text-xs text-neutral-400">Pure merino wool blend</p>
-                            </div>
-                        </li>
-                        <li class="flex items-start space-x-4">
-                            <div
-                                class="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-md border border-neutral-200 bg-white">
-                                <img src="https://images.unsplash.com/photo-1618354691373-d851c5c3a990?q=80&w=300&auto=format&fit=crop"
-                                    alt="Oxford Shirt" class="h-full w-full object-cover object-center">
-                                <span
-                                    class="absolute right-0 top-0 flex h-5 w-5 -translate-y-1/2 translate-x-1/2 items-center justify-center rounded-full bg-neutral-500 text-[10px] font-medium text-white">1</span>
-                            </div>
-                            <div class="flex flex-1 flex-col">
-                                <div class="flex justify-between text-sm font-medium text-neutral-900">
-                                    <h3 class="tracking-tight">Classic Oxford</h3>
-                                    <p>$125.00</p>
-                                </div>
-                                <p class="mt-1 text-xs text-neutral-500">White / Large</p>
-                                <p class="mt-1 text-xs text-neutral-400">100% Cotton</p>
-                            </div>
-                        </li>
-                    </ul>
-
+                    </div>
                     <!-- Discount Code -->
-                    <form class="mt-8 hidden lg:block">
+                    <!-- <form class="mt-8 hidden lg:block">
                         <div class="flex gap-3">
                             <div class="relative flex-grow">
                                 <input type="text" id="discount-code" name="discount-code"
@@ -660,33 +617,7 @@ if ($result->num_rows == 0) {
                             <button type="submit"
                                 class="rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm font-medium text-neutral-900 shadow-sm hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Apply</button>
                         </div>
-                    </form>
-
-                    <!-- Pricing Breakdown -->
-                    <dl class="mt-8 space-y-4 border-t border-neutral-200 pt-8 text-sm text-neutral-600">
-                        <div class="flex items-center justify-between">
-                            <dt>Subtotal</dt>
-                            <dd class="font-medium text-neutral-900">$365.00</dd>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <dt class="flex items-center">
-                                Shipping
-                                <span class="ml-2 rounded-full bg-neutral-200 p-0.5 text-neutral-600"
-                                    title="Calculated at next step">
-                                    <span class="iconify" data-icon="lucide:help-circle" data-width="12"></span>
-                                </span>
-                            </dt>
-                            <dd class="font-medium text-neutral-900">Free</dd>
-                        </div>
-                        <div class="flex items-center justify-between">
-                            <dt>Taxes</dt>
-                            <dd class="font-medium text-neutral-900">$0.00</dd>
-                        </div>
-                        <div class="flex items-center justify-between border-t border-neutral-200 pt-4">
-                            <dt class="text-base font-medium text-neutral-900">Total</dt>
-                            <dd class="text-xl font-semibold tracking-tight text-neutral-900">$365.00</dd>
-                        </div>
-                    </dl>
+                    </form> -->
                 </div>
             </div>
 
@@ -1227,6 +1158,27 @@ if ($result->num_rows == 0) {
             if (e.key === "Escape") closeModal();
         });
     </script>
+    <script>
+        function loadCheckoutSummary() {
+            $.ajax({
+                url: "checkout_summary.php",
+                success: function (html) {
+                    $("#checkoutSummary").html(html);
+
+                    // Update Pay button amount
+                    const total = $("#checkoutSummary").find("#checkoutTotal").text();
+                    if (total) {
+                        $("#payAmount").text("Pay ₹" + total);
+                    }
+                }
+            });
+        }
+
+        $(document).ready(function () {
+            loadCheckoutSummary();
+        });
+    </script>
+
 
 </body>
 <?php if (!empty($msg)) { ?>

@@ -400,180 +400,97 @@ if (isset($_POST['decrease_qty'])) {
                         </div>
                     </div>
                 </div> -->
-                <form method="POST" action="cart.php">
-                    <ul role="list" class="space-y-6">
-                        <?php while ($cart = $result->fetch_assoc()) { ?>
-                            <!-- Item 1 -->
-                            <li class="flex flex-col sm:flex-row py-6 border-b border-zinc-100 last:border-0">
-                                <!-- CHECKBOX -->
-                                <div class="flex items-start mr-4 mt-2">
-                                    <input type="checkbox" name="selected_items[]" value="<?= $cart['cart_id'] ?>"
-                                        class="w-4 h-4 accent-zinc-900">
-                                </div>
 
-                                <div
-                                    class="h-32 w-full sm:w-32 flex-shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                                    <img src="admin/uploads/<?= htmlspecialchars($cart['product_img']) ?>" alt="Basic Tee"
-                                        class="h-full w-full object-cover object-center">
-                                </div>
+                <!-- Cart List -->
+                <ul id="cartItems" class="space-y-6"></ul>
 
-                                <div class="mt-4 sm:mt-0 sm:ml-6 flex flex-1 flex-col justify-between">
-                                    <div class="relative pr-9 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:pr-0">
-                                        <div>
-                                            <div class="flex justify-between">
-                                                <h3 class="text-base font-medium text-zinc-900">
-                                                    <a href="#"><?= htmlspecialchars($cart['name']) ?></a>
-                                                </h3>
-                                            </div>
-                                            <div class="mt-1 flex text-sm text-zinc-500 gap-3">
-                                                <p class="border-r border-zinc-200 pr-3">
-                                                    <?= htmlspecialchars($cart['color']) ?>
-                                                </p>
+                <!--  SCRIPT GOES HERE -->
+                <script>
+                    function loadCart() {
+                        $.ajax({
+                            url: "fetch_cart.php",
+                            success: function (html) {
+                                $("#cartItems").html(html);
+                            }
+                        });
+                    }
 
-                                            </div>
-                                            <p class="mt-2 text-sm font-medium text-zinc-900">
-                                                ₹<?= htmlspecialchars($cart['price']) ?></p>
-                                        </div>
+                    // Load cart on page load
+                    loadCart();
 
-                                        <div class="mt-4 sm:mt-0 sm:pr-9">
-                                            <div class="flex items-center gap-4">
-                                                <!-- Custom Quantity -->
-                                                <!-- Quantity Control -->
-                                                <div
-                                                    class="flex items-center border border-zinc-200 rounded-lg overflow-hidden">
-
-                                                    <!-- Decrease -->
-
-                                                    <input type="hidden" name="cart_id" value="<?= $cart['cart_id'] ?>">
-                                                    <button type="submit" name="decrease_qty"  onclick="increseQunatity(<?= $cart['cart_id'] ?>,1,'decr')"
-                                                        class="px-3 py-2 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50">
-                                                        −
-                                                    </button>
+                    function updateQty(cart_id, type) {
+                        $.ajax({
+                            url: "update_cart.php",
+                            type: "POST",
+                            data: {
+                                cart_id: cart_id,
+                                type: type
+                            },
+                            success: function () {
+                                loadCart(); // reload cart list
+                            }
+                        });
+                    }
 
 
-                                                    <!-- Quantity -->
-                                                    <span class="px-4 text-sm font-medium text-zinc-900">
-                                                        <?= $cart['quantity'] ?>
-                                                    </span>
+                </script>
 
-                                                    <!-- Increase -->
-
-                                                    <input type="hidden" name="cart_id" value="<?= $cart['cart_id'] ?>">
-                                                    <button type="button" name="increase_qty"
-                                                        onclick="increseQunatity(<?= $cart['cart_id'] ?>,1,'incr')"
-                                                        class="px-3 py-2 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50">
-                                                        +
-                                                    </button>
-                                                </div>
-
-                                                <div class="absolute right-0 top-0 sm:relative sm:right-auto sm:top-auto">
-
-                                                    <input type="hidden" name="cart_id" value="<?= $cart['cart_id'] ?>">
-                                                    <button type="submit" name="remove_cart"
-                                                        class="inline-flex p-2 text-zinc-400 hover:text-red-500 transition-colors">
-                                                        <span class="iconify" data-icon="lucide:trash-2"
-                                                            data-width="18"></span>
-                                                    </button>
-
-
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="mt-4 flex items-center gap-2 text-xs text-green-600 font-medium">
-                                        <span class="iconify" data-icon="lucide:check" data-width="14"
-                                            data-height="14"></span>
-                                        <span>In stock</span>
-                                    </div>
-                                </div>
-                            </li>
-                        <?php } ?>
-
-                    </ul>
-                </form>
             </div>
 
-            <script>
-                const increseQunatity = (cart_id, qty, type) => {
-                    $.ajax({
-                        url: "./manage_quantity.php",
-                        type: "POST",
-                        data: {
-                            cart_id: cart_id,
-                            qty: qty,
-                            type: type
-                        },
-                        success: (response) => {
-                             location.reload();
-
-                        }
-                    })
-                }
-            </script>
 
 
             <!-- Order Summary -->
+            <!-- Order Summary -->
             <div
                 class="mt-16 bg-white rounded-2xl border border-zinc-200 shadow-sm lg:col-span-4 lg:mt-0 lg:sticky lg:top-24">
-                <div class="p-6">
-                    <h2 class="text-lg font-medium text-zinc-900">Order Summary</h2>
-
-                    <dl class="mt-6 space-y-4">
-                        <!-- Subtotal -->
-                        <div class="flex items-center justify-between border-b border-zinc-100 pb-4">
-                            <dt class="text-sm text-zinc-500">Subtotal</dt>
-                            <dd class="text-sm font-medium text-zinc-900">
-                                ₹<?= number_format($subtotal, 2) ?>
-                            </dd>
-                        </div>
-
-                        <!-- Shipping -->
-                        <div class="flex items-center justify-between pt-4">
-                            <dt class="text-sm text-zinc-500">Shipping</dt>
-                            <dd class="text-sm font-medium text-zinc-900">
-                                <?= $shipping == 0 ? 'Free' : '₹' . number_format($shipping, 2) ?>
-                            </dd>
-                        </div>
-
-                        <!-- Tax -->
-                        <div class="flex items-center justify-between border-b border-zinc-100 pb-4">
-                            <dt class="text-sm text-zinc-500">Tax (5%)</dt>
-                            <dd class="text-sm font-medium text-zinc-900">
-                                ₹<?= number_format($tax, 2) ?>
-                            </dd>
-                        </div>
-
-                        <!-- Total -->
-                        <div class="flex items-center justify-between pt-2">
-                            <dt class="text-base font-medium text-zinc-900">Order Total</dt>
-                            <dd class="text-base font-medium text-zinc-900">
-                                ₹<?= number_format($total, 2) ?>
-                            </dd>
-                        </div>
-                    </dl>
-
-                    <div class="mt-6">
-                        <?php if ($itemCount > 0) { ?>
-                            <form action="checkout.php" method="POST">
-                                <button type="submit" class="w-full rounded-lg bg-zinc-900 px-4 py-3 text-white">
-                                    Checkout
-                                </button>
-                            </form>
-                        <?php } else { ?>
-                            <p class="text-center text-sm text-zinc-500">Your cart is empty</p>
-                        <?php } ?>
-
-
-                    </div>
-
-                    <div class="mt-6 flex justify-center text-xs text-zinc-500">
-                        <span class="iconify" data-icon="lucide:lock" data-width="12"></span>
-                        Secure encrypted payment
-                    </div>
+                <div id="orderSummary" class="p-6">
+                    <!-- AJAX will load exact same design here -->
                 </div>
             </div>
 
+
         </div>
+        <script>
+            function loadCartAndSummary() {
+
+                // Cart items
+                $.ajax({
+                    url: "fetch_cart.php",
+                    success: function (html) {
+                        $("#cartItems").html(html);
+                    }
+                });
+
+                // Order summary (EXACT DESIGN)
+                $.ajax({
+                    url: "fetch_summary.php",
+                    success: function (html) {
+                        $("#orderSummary").html(html);
+                    }
+                });
+            }
+
+            // load on page open
+            $(document).ready(function () {
+                loadCartAndSummary();
+            });
+
+            // quantity update
+            function updateQty(cart_id, type) {
+                $.ajax({
+                    url: "update_cart.php",
+                    type: "POST",
+                    data: {
+                        cart_id: cart_id,
+                        type: type
+                    },
+                    success: function () {
+                        loadCartAndSummary(); // 🔥 UI stays same, values update
+                    }
+                });
+            }
+        </script>
+
 
     </main>
     <!-- Footer -->
