@@ -87,6 +87,103 @@ if (isset($_SESSION["user_id"])) {
     $row = mysqli_fetch_assoc($profileResult);
 }
 
+if (!isset($_SESSION['user_id'])) {
+    header("Location: index.php");
+    exit;
+}
+$user_id = $_SESSION['user_id'];
+
+$sql5 = "
+SELECT
+    cart.id AS cart_id,
+    cart.quantity,
+    products.id AS product_id,
+    products.name,
+    products.price,
+    products.color,
+    products.product_img
+FROM cart
+JOIN products ON cart.product_id = products.id
+WHERE cart.user_id = ?
+ORDER BY cart.created_at DESC
+";
+
+
+$stmt = $conn->prepare($sql5);
+$stmt->bind_param("i", $user_id);
+$stmt->execute();
+$result = $stmt->get_result();
+$itemCount = $result->num_rows;
+
+
+if (isset($_POST['remove_cart'])) {
+    $cart_id = $_POST['cart_id'];
+    $user_id = $_SESSION['user_id'];
+
+    $del = $conn->prepare(
+        "DELETE FROM cart WHERE id = ? AND user_id = ?"
+    );
+    $del->bind_param("ii", $cart_id, $user_id);
+    $del->execute();
+
+    header("Location: cart.php");
+    exit;
+}
+
+$subtotal = 0;
+
+$sqlSubtotal = "
+    SELECT SUM(products.price * cart.quantity) AS subtotal
+    FROM cart
+    JOIN products ON cart.product_id = products.id
+    WHERE cart.user_id = ?
+";
+
+$stmtSubtotal = $conn->prepare($sqlSubtotal);
+$stmtSubtotal->bind_param("i", $user_id);
+$stmtSubtotal->execute();
+$resSubtotal = $stmtSubtotal->get_result();
+
+if ($rowSub = $resSubtotal->fetch_assoc()) {
+    $subtotal = $rowSub['subtotal'] ?? 0;
+}
+
+$shipping = ($subtotal >= 999) ? 0 : 99;
+$tax = round($subtotal * 0.05, 2);
+$total = $subtotal + $shipping + $tax;
+
+
+// INCREASE quantity
+if (isset($_POST['increase_qty'])) {
+    $cart_id = $_POST['cart_id'];
+    $user_id = $_SESSION['user_id'];
+
+    $stmt = $conn->prepare(
+        "UPDATE cart SET quantity = quantity + 1 WHERE id = ? AND user_id = ?"
+    );
+    $stmt->bind_param("ii", $cart_id, $user_id);
+    $stmt->execute();
+
+    header("Location: cart.php");
+    exit;
+}
+
+// DECREASE quantity
+if (isset($_POST['decrease_qty'])) {
+    $cart_id = $_POST['cart_id'];
+    $user_id = $_SESSION['user_id'];
+
+    // First reduce quantity
+    $stmt = $conn->prepare(
+        "UPDATE cart SET quantity = quantity - 1 WHERE id = ? AND user_id = ? AND quantity > 1"
+    );
+    $stmt->bind_param("ii", $cart_id, $user_id);
+    $stmt->execute();
+
+    header("Location: cart.php");
+    exit;
+}
+
 
 
 
@@ -107,6 +204,8 @@ if (isset($_SESSION["user_id"])) {
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.js"
+        integrity="sha256-eKhayi8LEQwp4NKxN+CfCh+3qOVUtJn3QNZ0TciWLP4=" crossorigin="anonymous"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -219,12 +318,13 @@ if (isset($_SESSION["user_id"])) {
             </button>
 
             <!-- Brand -->
-            <a href="#" class="text-lg font-semibold tracking-tighter uppercase z-50">
+            <a href="index.php" class="text-lg font-semibold tracking-tighter uppercase z-50">
                 SSSK <span class="text-zinc-400">E-Commerce</span>
             </a>
 
             <!-- Desktop Links -->
             <div class="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-500">
+                <a href="index.php" class="hover:text-zinc-900 transition-colors">Home</a>
                 <a href="#new" class="hover:text-zinc-900 transition-colors">New Arrivals</a>
                 <a href="#men" class="hover:text-zinc-900 transition-colors">Men</a>
                 <a href="#women" class="hover:text-zinc-900 transition-colors">Women</a>
@@ -267,13 +367,15 @@ if (isset($_SESSION["user_id"])) {
 
 
     <!-- Main Content -->
-    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10" style="margin-top: 65px;" >
+    <main class="flex-grow w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10" style="margin-top: 65px;">
 
         <!-- Header -->
         <div class="flex flex-col sm:flex-row sm:items-baseline sm:justify-between mb-10 gap-4">
             <h1 class="text-3xl font-medium tracking-tight text-zinc-900">Shopping Bag</h1>
             <p class="text-sm text-zinc-500">
-                <span class="text-zinc-900 font-medium">3 items</span> in your bag
+                <span class="text-zinc-900 font-medium">
+                    <?= $itemCount ?> items
+                </span> in your bag
             </p>
         </div>
 
@@ -283,7 +385,7 @@ if (isset($_SESSION["user_id"])) {
             <div class="lg:col-span-8 max-h-[calc(100vh-180px)] overflow-y-auto">
 
                 <!-- Free Shipping Progress -->
-                <div class="bg-white rounded-xl p-4 border border-zinc-200 mb-6 flex items-center gap-4 shadow-sm">
+                <!-- <div class="bg-white rounded-xl p-4 border border-zinc-200 mb-6 flex items-center gap-4 shadow-sm">
                     <div class="bg-zinc-100 p-2 rounded-full">
                         <span class="iconify text-zinc-900" data-icon="lucide:truck" data-width="20" data-height="20"
                             data-stroke-width="1.5"></span>
@@ -297,71 +399,118 @@ if (isset($_SESSION["user_id"])) {
                             <div class="bg-zinc-900 h-1.5 rounded-full w-3/4"></div>
                         </div>
                     </div>
-                </div>
-
-                <ul role="list" class="space-y-6">
-
-                  <!-- Item 1 -->
-                    <li class="flex flex-col sm:flex-row py-6 border-b border-zinc-100 last:border-0">
-                        <div
-                            class="h-32 w-full sm:w-32 flex-shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
-                            <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80"
-                                alt="Basic Tee" class="h-full w-full object-cover object-center">
-                        </div>
-
-                        <div class="mt-4 sm:mt-0 sm:ml-6 flex flex-1 flex-col justify-between">
-                            <div class="relative pr-9 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:pr-0">
-                                <div>
-                                    <div class="flex justify-between">
-                                        <h3 class="text-base font-medium text-zinc-900">
-                                            <a href="#">Essential Heavyweight Tee</a>
-                                        </h3>
-                                    </div>
-                                    <div class="mt-1 flex text-sm text-zinc-500 gap-3">
-                                        <p class="border-r border-zinc-200 pr-3">White</p>
-                                        <p>Large</p>
-                                    </div>
-                                    <p class="mt-2 text-sm font-medium text-zinc-900">$35.00</p>
+                </div> -->
+                <form method="POST" action="cart.php">
+                    <ul role="list" class="space-y-6">
+                        <?php while ($cart = $result->fetch_assoc()) { ?>
+                            <!-- Item 1 -->
+                            <li class="flex flex-col sm:flex-row py-6 border-b border-zinc-100 last:border-0">
+                                <!-- CHECKBOX -->
+                                <div class="flex items-start mr-4 mt-2">
+                                    <input type="checkbox" name="selected_items[]" value="<?= $cart['cart_id'] ?>"
+                                        class="w-4 h-4 accent-zinc-900">
                                 </div>
 
-                                <div class="mt-4 sm:mt-0 sm:pr-9">
-                                    <div class="flex items-center gap-4">
-                                        <!-- Custom Quantity -->
-                                        <div class="flex items-center border border-zinc-200 rounded-lg">
-                                            <button type="button"
-                                                class="p-2 hover:bg-zinc-50 text-zinc-500 hover:text-zinc-900 transition-colors rounded-l-lg">
-                                                <span class="iconify" data-icon="lucide:minus" data-width="14"
-                                                    data-height="14" data-stroke-width="1.5"></span>
-                                            </button>
-                                            <input type="number" value="1"
-                                                class="w-8 text-center text-sm font-medium text-zinc-900 bg-transparent focus:outline-none border-none p-0">
-                                            <button type="button"
-                                                class="p-2 hover:bg-zinc-50 text-zinc-500 hover:text-zinc-900 transition-colors rounded-r-lg">
-                                                <span class="iconify" data-icon="lucide:plus" data-width="14"
-                                                    data-height="14" data-stroke-width="1.5"></span>
-                                            </button>
+                                <div
+                                    class="h-32 w-full sm:w-32 flex-shrink-0 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50">
+                                    <img src="admin/uploads/<?= htmlspecialchars($cart['product_img']) ?>" alt="Basic Tee"
+                                        class="h-full w-full object-cover object-center">
+                                </div>
+
+                                <div class="mt-4 sm:mt-0 sm:ml-6 flex flex-1 flex-col justify-between">
+                                    <div class="relative pr-9 sm:grid sm:grid-cols-2 sm:gap-x-6 sm:pr-0">
+                                        <div>
+                                            <div class="flex justify-between">
+                                                <h3 class="text-base font-medium text-zinc-900">
+                                                    <a href="#"><?= htmlspecialchars($cart['name']) ?></a>
+                                                </h3>
+                                            </div>
+                                            <div class="mt-1 flex text-sm text-zinc-500 gap-3">
+                                                <p class="border-r border-zinc-200 pr-3">
+                                                    <?= htmlspecialchars($cart['color']) ?>
+                                                </p>
+
+                                            </div>
+                                            <p class="mt-2 text-sm font-medium text-zinc-900">
+                                                ₹<?= htmlspecialchars($cart['price']) ?></p>
                                         </div>
 
-                                        <div class="absolute right-0 top-0 sm:relative sm:right-auto sm:top-auto">
-                                            <button type="button"
-                                                class="inline-flex p-2 text-zinc-400 hover:text-red-500 transition-colors">
-                                                <span class="sr-only">Remove</span>
-                                                <span class="iconify" data-icon="lucide:trash-2" data-width="18"
-                                                    data-height="18" data-stroke-width="1.5"></span>
-                                            </button>
+                                        <div class="mt-4 sm:mt-0 sm:pr-9">
+                                            <div class="flex items-center gap-4">
+                                                <!-- Custom Quantity -->
+                                                <!-- Quantity Control -->
+                                                <div
+                                                    class="flex items-center border border-zinc-200 rounded-lg overflow-hidden">
+
+                                                    <!-- Decrease -->
+
+                                                    <input type="hidden" name="cart_id" value="<?= $cart['cart_id'] ?>">
+                                                    <button type="submit" name="decrease_qty"  onclick="increseQunatity(<?= $cart['cart_id'] ?>,1,'decr')"
+                                                        class="px-3 py-2 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50">
+                                                        −
+                                                    </button>
+
+
+                                                    <!-- Quantity -->
+                                                    <span class="px-4 text-sm font-medium text-zinc-900">
+                                                        <?= $cart['quantity'] ?>
+                                                    </span>
+
+                                                    <!-- Increase -->
+
+                                                    <input type="hidden" name="cart_id" value="<?= $cart['cart_id'] ?>">
+                                                    <button type="button" name="increase_qty"
+                                                        onclick="increseQunatity(<?= $cart['cart_id'] ?>,1,'incr')"
+                                                        class="px-3 py-2 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-50">
+                                                        +
+                                                    </button>
+                                                </div>
+
+                                                <div class="absolute right-0 top-0 sm:relative sm:right-auto sm:top-auto">
+
+                                                    <input type="hidden" name="cart_id" value="<?= $cart['cart_id'] ?>">
+                                                    <button type="submit" name="remove_cart"
+                                                        class="inline-flex p-2 text-zinc-400 hover:text-red-500 transition-colors">
+                                                        <span class="iconify" data-icon="lucide:trash-2"
+                                                            data-width="18"></span>
+                                                    </button>
+
+
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
+                                    <div class="mt-4 flex items-center gap-2 text-xs text-green-600 font-medium">
+                                        <span class="iconify" data-icon="lucide:check" data-width="14"
+                                            data-height="14"></span>
+                                        <span>In stock</span>
+                                    </div>
                                 </div>
-                            </div>
-                            <div class="mt-4 flex items-center gap-2 text-xs text-green-600 font-medium">
-                                <span class="iconify" data-icon="lucide:check" data-width="14" data-height="14"></span>
-                                <span>In stock</span>
-                            </div>
-                        </div>
-                    </li>
-                   
-                </ul>
+                            </li>
+                        <?php } ?>
+
+                    </ul>
+                </form>
             </div>
+
+            <script>
+                const increseQunatity = (cart_id, qty, type) => {
+                    $.ajax({
+                        url: "./manage_quantity.php",
+                        type: "POST",
+                        data: {
+                            cart_id: cart_id,
+                            qty: qty,
+                            type: type
+                        },
+                        success: (response) => {
+                             location.reload();
+
+                        }
+                    })
+                }
+            </script>
+
 
             <!-- Order Summary -->
             <div
@@ -370,63 +519,60 @@ if (isset($_SESSION["user_id"])) {
                     <h2 class="text-lg font-medium text-zinc-900">Order Summary</h2>
 
                     <dl class="mt-6 space-y-4">
+                        <!-- Subtotal -->
                         <div class="flex items-center justify-between border-b border-zinc-100 pb-4">
                             <dt class="text-sm text-zinc-500">Subtotal</dt>
-                            <dd class="text-sm font-medium text-zinc-900">$248.00</dd>
+                            <dd class="text-sm font-medium text-zinc-900">
+                                ₹<?= number_format($subtotal, 2) ?>
+                            </dd>
                         </div>
+
+                        <!-- Shipping -->
                         <div class="flex items-center justify-between pt-4">
-                            <dt class="flex items-center text-sm text-zinc-500">
-                                <span>Shipping estimate</span>
-                                <span
-                                    class="ml-2 rounded-full bg-zinc-100 p-1 text-zinc-400 hover:text-zinc-500 cursor-pointer">
-                                    <span class="iconify" data-icon="lucide:help-circle" data-width="14"
-                                        data-height="14" data-stroke-width="1.5"></span>
-                                </span>
-                            </dt>
-                            <dd class="text-sm font-medium text-zinc-900">$12.00</dd>
+                            <dt class="text-sm text-zinc-500">Shipping</dt>
+                            <dd class="text-sm font-medium text-zinc-900">
+                                <?= $shipping == 0 ? 'Free' : '₹' . number_format($shipping, 2) ?>
+                            </dd>
                         </div>
+
+                        <!-- Tax -->
                         <div class="flex items-center justify-between border-b border-zinc-100 pb-4">
-                            <dt class="flex items-center text-sm text-zinc-500">
-                                <span>Tax estimate</span>
-                            </dt>
-                            <dd class="text-sm font-medium text-zinc-900">$20.80</dd>
+                            <dt class="text-sm text-zinc-500">Tax (5%)</dt>
+                            <dd class="text-sm font-medium text-zinc-900">
+                                ₹<?= number_format($tax, 2) ?>
+                            </dd>
                         </div>
+
+                        <!-- Total -->
                         <div class="flex items-center justify-between pt-2">
                             <dt class="text-base font-medium text-zinc-900">Order Total</dt>
-                            <dd class="text-base font-medium text-zinc-900">$280.80</dd>
+                            <dd class="text-base font-medium text-zinc-900">
+                                ₹<?= number_format($total, 2) ?>
+                            </dd>
                         </div>
                     </dl>
 
-                    <!-- Coupon Code -->
                     <div class="mt-6">
-                        <form class="flex space-x-2">
-                            <div class="flex-grow">
-                                <label for="discount-code" class="sr-only">Discount code</label>
-                                <input type="text" id="discount-code" name="discount-code" placeholder="Promo code"
-                                    class="block w-full rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-900 focus:outline-none focus:ring-1 focus:ring-zinc-900 transition-shadow">
-                            </div>
-                            <button type="submit"
-                                class="flex-shrink-0 rounded-lg border border-zinc-200 bg-white px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 focus:outline-none focus:ring-2 focus:ring-zinc-500 focus:ring-offset-2 transition-all">Apply</button>
-                        </form>
+                        <?php if ($itemCount > 0) { ?>
+                            <form action="checkout.php" method="POST">
+                                <button type="submit" class="w-full rounded-lg bg-zinc-900 px-4 py-3 text-white">
+                                    Checkout
+                                </button>
+                            </form>
+                        <?php } else { ?>
+                            <p class="text-center text-sm text-zinc-500">Your cart is empty</p>
+                        <?php } ?>
+
+
                     </div>
 
-                    <div class="mt-6">
-                        <button type="submit"
-                            class="w-full rounded-lg border border-transparent bg-zinc-900 px-4 py-3 text-sm font-medium text-white shadow-sm hover:bg-zinc-800 focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 transition-all flex items-center justify-center gap-2">
-                            <span>Checkout</span>
-                            <span class="iconify" data-icon="lucide:arrow-right" data-width="16" data-height="16"
-                                data-stroke-width="1.5"></span>
-                        </button>
-                    </div>
-
-                    <div class="mt-6 flex justify-center text-center text-xs text-zinc-500">
-                        <p class="flex items-center gap-1.5">
-                            <span class="iconify" data-icon="lucide:lock" data-width="12" data-height="12"></span>
-                            Secure encrypted payment
-                        </p>
+                    <div class="mt-6 flex justify-center text-xs text-zinc-500">
+                        <span class="iconify" data-icon="lucide:lock" data-width="12"></span>
+                        Secure encrypted payment
                     </div>
                 </div>
             </div>
+
         </div>
 
     </main>
@@ -905,7 +1051,7 @@ if (isset($_SESSION["user_id"])) {
             }
         }
     </script>
-  
+
     <!-- Scroll behavior script -->
     <script>
         window.addEventListener('scroll', () => {
@@ -920,9 +1066,9 @@ if (isset($_SESSION["user_id"])) {
         });
     </script>
     <script>
-document.body.classList.remove("overflow-hidden");
-document.documentElement.classList.remove("overflow-hidden");
-</script>
+        document.body.classList.remove("overflow-hidden");
+        document.documentElement.classList.remove("overflow-hidden");
+    </script>
 
 
 </body>

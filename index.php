@@ -3,6 +3,7 @@ session_start();
 require("./config/db_connection.php");
 
 
+
 if (isset($_POST['get_submit'])) {
     $firstname = $_POST['firstname'];
     $lastname = $_POST['lastname'];
@@ -90,6 +91,32 @@ if (isset($_SESSION["user_id"])) {
 $sql5 = "SELECT * FROM products ORDER BY updated_at DESC";
 $result5 = mysqli_query($conn, $sql5);
 $row5 = mysqli_fetch_assoc($result5);
+
+if (isset($_POST['add_cart'])) {
+
+    if (!isset($_SESSION['user_id'])) {
+        die("Login required");
+        
+    }
+
+    $user_id = $_SESSION['user_id'];
+    $product_id = $_POST['product_id']; 
+
+    $sql7 = "
+        INSERT INTO cart (user_id, product_id, quantity)
+        VALUES (?, ?, 1)
+        ON DUPLICATE KEY UPDATE quantity = quantity + 1
+    ";
+
+    $stmt = $conn->prepare($sql7);
+    $stmt->bind_param("ii", $user_id, $product_id);
+    $stmt->execute();
+
+    echo "<script>alert('Product added to cart');</script>";
+}
+
+
+
 
 
 
@@ -240,31 +267,40 @@ $row5 = mysqli_fetch_assoc($result5);
                 <button class="p-2 text-zinc-500 hover:text-zinc-900 transition-colors">
                     <span class="iconify" data-icon="lucide:search" data-width="20" data-stroke-width="1.5"></span>
                 </button>
-                <button class="p-2 text-zinc-500 hover:text-zinc-900 transition-colors relative">
-                    <span class="iconify" data-icon="lucide:shopping-bag" data-width="20"
-                        data-stroke-width="1.5"></span>
-                    <span class="absolute top-1.5 right-1 h-2 w-2 bg-zinc-900 rounded-full"></span>
-                </button>
-                <!-- <button onclick="toggleAuthModal()" class="p-2 text-zinc-500 hover:text-zinc-900 transition-colors">
-                    <span class="iconify" data-icon="lucide:user" data-width="20" data-stroke-width="1.5"></span>
-                </button> -->
-                <!-- User Avatar -->
-                <div class="relative group cursor-pointer">
-                    <div
-                        class="h-12 w-12 rounded-full bg-zinc-200 border border-zinc-300 flex items-center justify-center overflow-hidden">
-
-                        <?php if (empty($row['profile_pic'])) { ?>
-                            <!-- Default icon -->
-                            <span onclick="toggleAuthModal()" class="iconify" data-icon="lucide:user" data-width="20"
-                                data-stroke-width="1.5"></span>
-                        <?php } else { ?>
-                            <!-- Profile image -->
-                            <img onclick="toggleAuthModal()" src="./uploads/<?= htmlspecialchars($row['profile_pic']) ?>"
-                                class="h-full w-full object-cover" alt="User Avatar">
+                <?php if (isset($_SESSION['user_id'])) { ?>
+                    <a href="cart.php">
+                    <?php } else { ?>
+                        <a href="#" onclick="toggleAuthModal();">
                         <?php } ?>
 
+                        <button class="p-2 text-zinc-500 hover:text-zinc-900 transition-colors relative">
+                            <span class="iconify" data-icon="lucide:shopping-bag" data-width="20"></span>
+                            <span class="absolute top-1.5 right-1 h-2 w-2 bg-zinc-900 rounded-full"></span>
+                        </button>
+                    </a>
+
+
+                    <!-- <button onclick="toggleAuthModal()" class="p-2 text-zinc-500 hover:text-zinc-900 transition-colors">
+                    <span class="iconify" data-icon="lucide:user" data-width="20" data-stroke-width="1.5"></span>
+                </button> -->
+                    <!-- User Avatar -->
+                    <div class="relative group cursor-pointer">
+                        <div
+                            class="h-12 w-12 rounded-full bg-zinc-200 border border-zinc-300 flex items-center justify-center overflow-hidden">
+
+                            <?php if (empty($row['profile_pic'])) { ?>
+                                <!-- Default icon -->
+                                <span onclick="toggleAuthModal()" class="iconify" data-icon="lucide:user" data-width="20"
+                                    data-stroke-width="1.5"></span>
+                            <?php } else { ?>
+                                <!-- Profile image -->
+                                <img onclick="toggleAuthModal()"
+                                    src="./uploads/<?= htmlspecialchars($row['profile_pic']) ?>"
+                                    class="h-full w-full object-cover" alt="User Avatar">
+                            <?php } ?>
+
+                        </div>
                     </div>
-                </div>
             </div>
         </div>
     </nav>
@@ -404,216 +440,216 @@ $row5 = mysqli_fetch_assoc($result5);
 
 
         <!-- Detailed Product Modal Overlay -->
-        <div id="product-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden" role="dialog"
-            aria-modal="true">
-            <!-- Backdrop -->
-            <div class="absolute inset-0 bg-zinc-900/30 backdrop-blur-sm" onclick="closeModal()"></div>
+        <form method="post">
+            <div id="product-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden" role="dialog"
+                aria-modal="true">
+                <!-- Backdrop -->
+                <div class="absolute inset-0 bg-zinc-900/30 backdrop-blur-sm" onclick="closeModal()"></div>
 
-            <!-- Modal Content -->
-            <div id="modal-content"
-                class="relative w-full max-w-6xl h-full md:h-auto md:max-h-[90vh] bg-white md:rounded-xl shadow-2xl overflow-hidden flex flex-col md:flex-row">
+                <!-- Modal Content -->
+                <div id="modal-content"
+                    class="relative w-full max-w-6xl h-full md:h-auto md:max-h-[90vh] bg-white md:rounded-xl shadow-2xl overflow-hidden flex flex-col md:flex-row">
 
-                <!-- Close Button -->
-                <button onclick="closeModal()"
-                    class="absolute top-4 right-4 z-20 p-2 bg-white/80 backdrop-blur rounded-full hover:bg-zinc-100 transition-colors">
-                    <span class="iconify text-zinc-900" data-icon="lucide:x" data-width="20"
-                        data-stroke-width="1.5"></span>
-                </button>
+                    <!-- Close Button -->
+                    <button onclick="closeModal()"
+                        class="absolute top-4 right-4 z-20 p-2 bg-white/80 backdrop-blur rounded-full hover:bg-zinc-100 transition-colors">
+                        <span class="iconify text-zinc-900" data-icon="lucide:x" data-width="20"
+                            data-stroke-width="1.5"></span>
+                    </button>
 
-                <!-- Image Section (Left) -->
-                <div class="w-full md:w-1/2 h-64 md:h-auto bg-zinc-100 relative">
-                    <img id="modal-img" src="" alt="Detail View" class="w-full h-full object-cover">
-                    <div class="absolute bottom-6 left-6 flex gap-2">
-                        <!-- Thumbnails Mockup -->
-                        <div
-                            class="w-12 h-16 bg-white/20 backdrop-blur border border-white/40 rounded cursor-pointer ring-1 ring-white">
-                        </div>
-                        <div
-                            class="w-12 h-16 bg-white/20 backdrop-blur border border-white/40 rounded cursor-pointer hover:bg-white/30">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Details Section (Right) -->
-                <div class="w-full md:w-1/2 overflow-y-auto scrollbar-hide bg-white p-6 md:p-10 lg:p-12">
-
-                    <!-- Header -->
-                    <div class="mb-8">
-                        <div class="flex items-center gap-2 mb-2">
-                            <span
-                                class="px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-zinc-100 text-zinc-600 border border-zinc-200">New
-                                Season</span>
-                            <span id="modal-category"
-                                class="text-xs font-medium text-zinc-500 uppercase tracking-wide">Category</span>
-                        </div>
-                        <h2 id="modal-title" class="text-3xl font-semibold tracking-tight text-zinc-900 mb-2">Product
-                            Name
-                        </h2>
-                        <div class="flex items-baseline gap-3">
-                            <span id="modal-price" class="text-xl font-medium text-zinc-900">$000</span>
-                            <span id="modal-mrp"
-                                class="text-sm text-zinc-400 line-through decoration-zinc-400/50">$000</span>
-                            <span class="text-xs font-medium text-green-600 bg-green-50 px-1.5 py-0.5 rounded">In
-                                Stock</span>
-                        </div>
-                    </div>
-
-                    <!-- Selectors -->
-                    <div class="space-y-6 border-b border-zinc-100 pb-8 mb-6">
-                        <!-- Colors -->
-                        <div>
-                            <label class="block text-xs font-medium text-zinc-500 mb-3 uppercase tracking-wide">
-                                Color
-                            </label>
-
-                            <div id="modal-colors" class="flex gap-3"></div>
-                        </div>
-
-
-                        <!-- Sizes -->
-                        <div>
-                            <div class="flex justify-between items-center mb-3">
-                                <label
-                                    class="block text-xs font-medium text-zinc-500 uppercase tracking-wide">Size</label>
-                                <button
-                                    class="text-xs text-zinc-400 underline decoration-zinc-300 hover:text-zinc-900">Size
-                                    Guide</button>
+                    <!-- Image Section (Left) -->
+                    <div class="w-full md:w-1/2 h-64 md:h-auto bg-zinc-100 relative">
+                        <img id="modal-img" src="" alt="Detail View" class="w-full h-full object-cover">
+                        <div class="absolute bottom-6 left-6 flex gap-2">
+                            <!-- Thumbnails Mockup -->
+                            <div
+                                class="w-12 h-16 bg-white/20 backdrop-blur border border-white/40 rounded cursor-pointer ring-1 ring-white">
                             </div>
-                            <div class="grid grid-cols-5 gap-2">
-                                <button
-                                    class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors">XS</button>
-                                <button
-                                    class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors">S</button>
-                                <button
-                                    class="h-10 border border-zinc-900 bg-zinc-50 rounded text-sm font-medium text-zinc-900">M</button>
-                                <button
-                                    class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors">L</button>
-                                <button
-                                    class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-400 cursor-not-allowed bg-zinc-50/50 relative overflow-hidden">
-                                    XL
-                                    <div class="absolute inset-0 flex items-center justify-center">
-                                        <div class="w-full h-px bg-zinc-300 rotate-45"></div>
-                                    </div>
-                                </button>
+                            <div
+                                class="w-12 h-16 bg-white/20 backdrop-blur border border-white/40 rounded cursor-pointer hover:bg-white/30">
                             </div>
                         </div>
                     </div>
 
-                    <!-- Actions -->
-                    <div class="space-y-4 mb-8">
-                        <div class="flex gap-4">
-                            <!-- Quantity -->
-                            <div class="flex items-center border border-zinc-200 rounded w-32">
-                                <button class="px-3 py-2 text-zinc-500 hover:text-zinc-900 transition-colors"
-                                    onclick="this.nextElementSibling.stepDown()">
-                                    <span class="iconify" data-icon="lucide:minus" data-width="14"></span>
-                                </button>
-                                <input type="number" value="1" min="1"
-                                    class="w-full text-center text-sm font-medium text-zinc-900 focus:outline-none appearance-none m-0 bg-transparent"
-                                    readonly>
-                                <button class="px-3 py-2 text-zinc-500 hover:text-zinc-900 transition-colors"
-                                    onclick="this.previousElementSibling.stepUp()">
-                                    <span class="iconify" data-icon="lucide:plus" data-width="14"></span>
-                                </button>
-                            </div>
+                    <!-- Details Section (Right) -->
+                    <div class="w-full md:w-1/2 overflow-y-auto scrollbar-hide bg-white p-6 md:p-10 lg:p-12">
 
-                            <!-- Wishlist -->
-                            <button
-                                class="flex-1 border border-zinc-200 rounded flex items-center justify-center gap-2 hover:border-zinc-400 hover:bg-zinc-50 transition-colors group">
-                                <span class="iconify text-zinc-500 group-hover:text-red-500 transition-colors"
-                                    data-icon="lucide:heart" data-width="18" data-stroke-width="1.5"></span>
-                                <span class="text-sm font-medium text-zinc-700">Save</span>
-                            </button>
-                        </div>
-
-                        <!-- Add to Cart -->
-                        <button name="add_cart"
-                            class="w-full bg-zinc-900 text-white h-12 rounded shadow-sm hover:bg-zinc-800 transition-all active:scale-[0.99] flex items-center justify-center gap-2">
-                            <span class="iconify" data-icon="lucide:shopping-bag" data-width="18"></span>
-                            <span class="text-sm font-medium">Add to Cart</span>
-                        </button>
-                    </div>
-
-                    <!-- Delivery Checker -->
-                    <div class="bg-zinc-50 rounded p-4 mb-8 border border-zinc-100">
-                        <div class="flex items-center gap-2 mb-2 text-sm font-medium text-zinc-900">
-                            <span class="iconify text-zinc-900" data-icon="lucide:truck" data-width="16"></span>
-                            Check Delivery Availability
-                        </div>
-                        <div class="flex gap-2">
-                            <input type="text" placeholder="Enter pincode"
-                                class="flex-1 bg-white border border-zinc-200 rounded px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 transition-colors">
-                            <button
-                                class="text-xs font-semibold uppercase tracking-wide px-4 py-2 bg-zinc-200 text-zinc-700 rounded hover:bg-zinc-300 transition-colors">Check</button>
-                        </div>
-                    </div>
-
-                    <!-- Accordions -->
-                    <div class="border-t border-zinc-100">
-                        <!-- 1. Product Details -->
-                        <details class="group border-b border-zinc-100" open>
-                            <summary
-                                class="flex justify-between items-center py-4 cursor-pointer list-none select-none">
-                                <span class="text-sm font-medium text-zinc-900">Product Details</span>
+                        <!-- Header -->
+                        <div class="mb-8">
+                            <div class="flex items-center gap-2 mb-2">
                                 <span
-                                    class="iconify text-zinc-400 transition-transform duration-300 group-open:rotate-180"
-                                    data-icon="lucide:chevron-down" data-width="16"></span>
-                            </summary>
-                            <div class="pb-4 text-sm text-zinc-500 leading-relaxed space-y-2">
-                                <p>Crafted for the modern wardrobe, this item combines functional utility with
-                                    understated
-                                    elegance. Designed in our Stockholm studio.</p>
-                                <ul class="list-disc pl-4 space-y-1 mt-2 marker:text-zinc-300">
-                                    <li>Premium material composition</li>
-                                    <li>Relaxed, contemporary fit</li>
-                                    <li>Dry clean only recommended</li>
-                                </ul>
+                                    class="px-2 py-0.5 rounded text-[10px] font-semibold tracking-wide uppercase bg-zinc-100 text-zinc-600 border border-zinc-200">New
+                                    Season</span>
+                                <span id="modal-category"
+                                    class="text-xs font-medium text-zinc-500 uppercase tracking-wide">Category</span>
                             </div>
-                        </details>
-
-                        <!-- 2. Product Description -->
-                        <details class="group border-b border-zinc-100">
-                            <summary
-                                class="flex justify-between items-center py-4 cursor-pointer list-none select-none">
-                                <span class="text-sm font-medium text-zinc-900">Description & Fit</span>
-                                <span
-                                    class="iconify text-zinc-400 transition-transform duration-300 group-open:rotate-180"
-                                    data-icon="lucide:chevron-down" data-width="16"></span>
-                            </summary>
-                            <div class="pb-4 text-sm text-zinc-500 leading-relaxed">
-                                <p>This piece features a meticulous construction process. The fabric is sourced from
-                                    sustainable mills in Italy, ensuring longevity and comfort. Fits true to size. Model
-                                    is
-                                    6'1" and wears a size Medium.</p>
+                            <h2 id="modal-title" class="text-3xl font-semibold tracking-tight text-zinc-900 mb-2">
+                                Product
+                                Name
+                            </h2>
+                            <div class="flex items-baseline gap-3">
+                                <span id="modal-price" class="text-xl font-medium text-zinc-900">$000</span>
+                                <span id="modal-mrp"
+                                    class="text-sm text-zinc-400 line-through decoration-zinc-400/50">$000</span>
+                                <span class="text-xs font-medium text-green-600 bg-green-50 px-1.5 py-0.5 rounded">In
+                                    Stock</span>
                             </div>
-                        </details>
+                        </div>
 
-                        <!-- 3. Artist Details -->
-                        <details class="group border-b border-zinc-100">
-                            <summary
-                                class="flex justify-between items-center py-4 cursor-pointer list-none select-none">
-                                <span class="text-sm font-medium text-zinc-900">Artist & Designer</span>
-                                <span
-                                    class="iconify text-zinc-400 transition-transform duration-300 group-open:rotate-180"
-                                    data-icon="lucide:chevron-down" data-width="16"></span>
-                            </summary>
-                            <div class="pb-4 text-sm text-zinc-500 leading-relaxed">
-                                <div class="flex items-center gap-3 mb-3">
-                                    <div class="w-10 h-10 rounded-full bg-zinc-200"></div>
-                                    <div>
-                                        <p class="text-zinc-900 font-medium text-xs">Elena V.</p>
-                                        <p class="text-[10px] uppercase tracking-wide">Lead Designer</p>
-                                    </div>
+                        <!-- Selectors -->
+                        <div class="space-y-6 border-b border-zinc-100 pb-8 mb-6">
+                            <!-- Colors -->
+                            <div>
+                                <label class="block text-xs font-medium text-zinc-500 mb-3 uppercase tracking-wide">
+                                    Color
+                                </label>
+
+                                <div id="modal-colors" class="flex gap-3"></div>
+                            </div>
+
+
+                            <!-- Sizes -->
+                            <div>
+                                <div class="flex justify-between items-center mb-3">
+                                    <label
+                                        class="block text-xs font-medium text-zinc-500 uppercase tracking-wide">Size</label>
+                                    <button
+                                        class="text-xs text-zinc-400 underline decoration-zinc-300 hover:text-zinc-900">Size
+                                        Guide</button>
                                 </div>
-                                <p>Inspired by brutalist architecture and organic textures, the collection aims to
-                                    bridge
-                                    the gap between structure and fluidity.</p>
+                                <div class="grid grid-cols-5 gap-2">
+                                    <button
+                                        class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors">XS</button>
+                                    <button
+                                        class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors">S</button>
+                                    <button
+                                        class="h-10 border border-zinc-900 bg-zinc-50 rounded text-sm font-medium text-zinc-900">M</button>
+                                    <button
+                                        class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-600 hover:border-zinc-900 hover:text-zinc-900 transition-colors">L</button>
+                                    <button
+                                        class="h-10 border border-zinc-200 rounded text-sm font-medium text-zinc-400 cursor-not-allowed bg-zinc-50/50 relative overflow-hidden">
+                                        XL
+                                        <div class="absolute inset-0 flex items-center justify-center">
+                                            <div class="w-full h-px bg-zinc-300 rotate-45"></div>
+                                        </div>
+                                    </button>
+                                </div>
                             </div>
-                        </details>
-                    </div>
+                        </div>
 
-                </div>
+                        <!-- Actions -->
+
+                        <div class="space-y-4 mb-8">
+                            <div class="flex gap-4">
+                                <!-- Quantity -->
+                                <div class="flex items-center border border-zinc-200 rounded w-32">
+                                    <button class="px-3 py-2 text-zinc-500 hover:text-zinc-900 transition-colors"
+                                        onclick="this.nextElementSibling.stepDown()">
+                                        <span class="iconify" data-icon="lucide:minus" data-width="14"></span>
+                                    </button>
+                                    <input type="number" value="1" min="1"
+                                        class="w-full text-center text-sm font-medium text-zinc-900 focus:outline-none appearance-none m-0 bg-transparent"
+                                        readonly>
+                                    <button class="px-3 py-2 text-zinc-500 hover:text-zinc-900 transition-colors"
+                                        onclick="this.previousElementSibling.stepUp()">
+                                        <span class="iconify" data-icon="lucide:plus" data-width="14"></span>
+                                    </button>
+                                </div>
+
+                                <!-- Wishlist -->
+                                <button
+                                    class="flex-1 border border-zinc-200 rounded flex items-center justify-center gap-2 hover:border-zinc-400 hover:bg-zinc-50 transition-colors group">
+                                    <span class="iconify text-zinc-500 group-hover:text-red-500 transition-colors"
+                                        data-icon="lucide:heart" data-width="18" data-stroke-width="1.5"></span>
+                                    <span class="text-sm font-medium text-zinc-700">Save</span>
+                                </button>
+                            </div>
+
+                            <!-- Add to Cart -->
+
+                            <input type="hidden" name="product_id" id="cart_product_id">
+
+                            <button name="add_cart" type="submit" class="w-full bg-zinc-900 text-white h-12 rounded">
+                                Add to Cart
+                            </button>
+        </form>
+
+        </div>
+
+        <!-- Delivery Checker -->
+        <div class="bg-zinc-50 rounded p-4 mb-8 border border-zinc-100">
+            <div class="flex items-center gap-2 mb-2 text-sm font-medium text-zinc-900">
+                <span class="iconify text-zinc-900" data-icon="lucide:truck" data-width="16"></span>
+                Check Delivery Availability
             </div>
+            <div class="flex gap-2">
+                <input type="text" placeholder="Enter pincode"
+                    class="flex-1 bg-white border border-zinc-200 rounded px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-400 transition-colors">
+                <button
+                    class="text-xs font-semibold uppercase tracking-wide px-4 py-2 bg-zinc-200 text-zinc-700 rounded hover:bg-zinc-300 transition-colors">Check</button>
+            </div>
+        </div>
+
+        <!-- Accordions -->
+        <div class="border-t border-zinc-100">
+            <!-- 1. Product Details -->
+            <details class="group border-b border-zinc-100" open>
+                <summary class="flex justify-between items-center py-4 cursor-pointer list-none select-none">
+                    <span class="text-sm font-medium text-zinc-900">Product Details</span>
+                    <span class="iconify text-zinc-400 transition-transform duration-300 group-open:rotate-180"
+                        data-icon="lucide:chevron-down" data-width="16"></span>
+                </summary>
+                <div class="pb-4 text-sm text-zinc-500 leading-relaxed space-y-2">
+                    <p>Crafted for the modern wardrobe, this item combines functional utility with
+                        understated
+                        elegance. Designed in our Stockholm studio.</p>
+                    <ul class="list-disc pl-4 space-y-1 mt-2 marker:text-zinc-300">
+                        <li>Premium material composition</li>
+                        <li>Relaxed, contemporary fit</li>
+                        <li>Dry clean only recommended</li>
+                    </ul>
+                </div>
+            </details>
+
+            <!-- 2. Product Description -->
+            <details class="group border-b border-zinc-100">
+                <summary class="flex justify-between items-center py-4 cursor-pointer list-none select-none">
+                    <span class="text-sm font-medium text-zinc-900">Description & Fit</span>
+                    <span class="iconify text-zinc-400 transition-transform duration-300 group-open:rotate-180"
+                        data-icon="lucide:chevron-down" data-width="16"></span>
+                </summary>
+                <div class="pb-4 text-sm text-zinc-500 leading-relaxed">
+                    <p>This piece features a meticulous construction process. The fabric is sourced from
+                        sustainable mills in Italy, ensuring longevity and comfort. Fits true to size. Model
+                        is
+                        6'1" and wears a size Medium.</p>
+                </div>
+            </details>
+
+            <!-- 3. Artist Details -->
+            <details class="group border-b border-zinc-100">
+                <summary class="flex justify-between items-center py-4 cursor-pointer list-none select-none">
+                    <span class="text-sm font-medium text-zinc-900">Artist & Designer</span>
+                    <span class="iconify text-zinc-400 transition-transform duration-300 group-open:rotate-180"
+                        data-icon="lucide:chevron-down" data-width="16"></span>
+                </summary>
+                <div class="pb-4 text-sm text-zinc-500 leading-relaxed">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-10 h-10 rounded-full bg-zinc-200"></div>
+                        <div>
+                            <p class="text-zinc-900 font-medium text-xs">Elena V.</p>
+                            <p class="text-[10px] uppercase tracking-wide">Lead Designer</p>
+                        </div>
+                    </div>
+                    <p>Inspired by brutalist architecture and organic textures, the collection aims to
+                        bridge
+                        the gap between structure and fluidity.</p>
+                </div>
+            </details>
+        </div>
+
+        </div>
+        </div>
         </div>
 
 
@@ -1138,6 +1174,8 @@ $row5 = mysqli_fetch_assoc($result5);
                 modalMrp.textContent = "₹" + Math.round(price * 1.2);
                 modalCategory.textContent = category;
                 modalImg.src = img;
+                document.getElementById("cart_product_id").value = card.dataset.id;
+
 
                 modalColors.innerHTML = "";
                 if (colors) {
