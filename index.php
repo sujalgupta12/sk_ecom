@@ -96,11 +96,11 @@ if (isset($_POST['add_cart'])) {
 
     if (!isset($_SESSION['user_id'])) {
         die("Login required");
-        
+
     }
 
     $user_id = $_SESSION['user_id'];
-    $product_id = $_POST['product_id']; 
+    $product_id = $_POST['product_id'];
 
     $sql7 = "
         INSERT INTO cart (user_id, product_id, quantity)
@@ -878,8 +878,13 @@ if (isset($_POST['add_cart'])) {
                                             class="p-1.5 rounded bg-zinc-50 border border-zinc-100 text-zinc-500 group-hover:text-zinc-900 group-hover:border-zinc-200 transition-colors">
                                             <span class="iconify" data-icon="lucide:package" data-width="16"></span>
                                         </div>
-                                        <span
-                                            class="text-sm text-zinc-600 font-medium group-hover:text-zinc-900">Orders</span>
+
+                                        <a href="orders.php" class="group">
+                                            <span class="text-sm text-zinc-600 font-medium group-hover:text-zinc-900">
+                                                Orders
+                                            </span>
+                                        </a>
+
                                     </div>
                                     <span class="iconify text-zinc-300 group-hover:text-zinc-400"
                                         data-icon="lucide:chevron-right" data-width="14"></span>

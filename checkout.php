@@ -195,10 +195,10 @@ if (isset($_POST['place_order'])) {
     $clearCart->execute();
 
     // Redirect to success page
-    // header("Location: order_success.php?order_id=$order_id");
-    // exit;
+    header("Location: order_success.php?order_id=$order_id");
+    exit;
 
-    echo "<script>alert('order placed');</script>";
+    
 }
 
 
@@ -606,18 +606,6 @@ if (isset($_POST['place_order'])) {
                             <!-- AJAX will load EXACT same design here -->
                         </div>
                     </div>
-                    <!-- Discount Code -->
-                    <!-- <form class="mt-8 hidden lg:block">
-                        <div class="flex gap-3">
-                            <div class="relative flex-grow">
-                                <input type="text" id="discount-code" name="discount-code"
-                                    class="block w-full rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm shadow-sm placeholder:text-neutral-400 focus:border-neutral-900 focus:outline-none focus:ring-1 focus:ring-neutral-900"
-                                    placeholder="Gift card or discount code">
-                            </div>
-                            <button type="submit"
-                                class="rounded-md border border-neutral-200 bg-white px-4 py-3 text-sm font-medium text-neutral-900 shadow-sm hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">Apply</button>
-                        </div>
-                    </form> -->
                 </div>
             </div>
 
